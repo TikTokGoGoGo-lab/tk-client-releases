@@ -1,0 +1,39 @@
+name: Assemble verified Build152 installer
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/tk-assemble-build152.yml']
+permissions:
+  contents: write
+jobs:
+  assemble:
+    if: github.repository == 'TikTokGoGoGo-lab/tk-client-releases'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Reconstruct and publish exact verified installer
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          api='https://api.github.com/repos/TikTokGoGoGo-lab/tk-client-releases'
+          curl --fail --silent --show-error -H "Authorization: Bearer $GH_TOKEN" -H 'X-GitHub-Api-Version: 2022-11-28' "$api/releases?per_page=100" > releases.json
+          node -e "const fs=require('fs'),r=require('./releases.json').find(r=>r.tag_name==='sha256-e7adef45c247fb99b45501290c1bf64b4a7aeedba897b110031d1c175ec3178b');if(!r||!r.draft)throw Error('Expected unpublished draft missing');fs.writeFileSync('release-id',String(r.id));"
+          rid=$(cat release-id)
+          curl --fail --silent --show-error -H "Authorization: Bearer $GH_TOKEN" "$api/releases/$rid/assets?per_page=100" > assets.json
+          node -e "const fs=require('fs'),r=require('./assets.json').find(a=>a.name==='build152.delta.gz');if(!r||r.state!=='uploaded'||r.size!==3562579)throw Error('Delta asset missing');fs.writeFileSync('patch-id',String(r.id));const old=require('./assets.json').find(a=>a.name==='e7adef45c247fb99b45501290c1bf64b4a7aeedba897b110031d1c175ec3178b.exe');if(old&&old.state!=='starter')throw Error('Installer already exists; do not overwrite');fs.writeFileSync('starter-id',old?String(old.id):'');"
+          pid=$(cat patch-id)
+          curl --fail --location --silent --show-error -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/octet-stream' "$api/releases/assets/$pid" -o delta.gz
+          curl --fail --location --silent --show-error 'https://github.com/TikTokGoGoGo-lab/tk-client-releases/releases/download/sha256-910d7e44756d75c975a467e1004c27cbb206b4b2b168b2b91e236626060b6f72/910d7e44756d75c975a467e1004c27cbb206b4b2b168b2b91e236626060b6f72.exe' -o baseline.exe
+          printf '%s' 'J3VzZSBzdHJpY3QnOwpjb25zdCBmcz1yZXF1aXJlKCdmcycpLGNyeXB0bz1yZXF1aXJlKCdjcnlwdG8nKSx6bGliPXJlcXVpcmUoJ3psaWInKSxzaGE9Yj0+Y3J5cHRvLmNyZWF0ZUhhc2goJ3NoYTI1NicpLnVwZGF0ZShiKS5kaWdlc3QoJ2hleCcpOwpjb25zdCBiZWZvcmU9ZnMucmVhZEZpbGVTeW5jKCdiYXNlbGluZS5leGUnKSxwYXRjaD1mcy5yZWFkRmlsZVN5bmMoJ2RlbHRhLmd6Jyk7aWYoc2hhKGJlZm9yZSkhPT0nOTEwZDdlNDQ3NTZkNzVjOTc1YTQ2N2UxMDA0YzI3Y2JiMjA2YjRiMmIxNjhiMmI5MWUyMzY2MjYwNjBiNmY3Mid8fHNoYShwYXRjaCkhPT0nNjEyZWRmODVmMzIyODFhNjcyYmNlNTdmNmI3NzJkMDgyYmI1ZGQ1YTQ2MTQ2ZWU1MTdiOGQ0NTEzNjUzMjIzMycpdGhyb3cgRXJyb3IoJ1NvdXJjZSBoYXNoIG1pc21hdGNoJyk7CmNvbnN0IHA9SlNPTi5wYXJzZSh6bGliLmd1bnppcFN5bmMocGF0Y2gpKTtpZihwLnZlcnNpb24hPT0xfHxwLmJhc2UhPT0nOTEwZDdlNDQ3NTZkNzVjOTc1YTQ2N2UxMDA0YzI3Y2JiMjA2YjRiMmIxNjhiMmI5MWUyMzY2MjYwNjBiNmY3Mid8fHAudGFyZ2V0IT09J2U3YWRlZjQ1YzI0N2ZiOTliNDU1MDEyOTBjMWJmNjRiNGE3YWVlZGJhODk3YjExMDAzMWQxYzE3NWVjMzE3OGInfHxwLnNpemUhPT0yMzkyNDgxOTh8fCFBcnJheS5pc0FycmF5KHAub3BzKSl0aHJvdyBFcnJvcignRGVsdGEgaWRlbnRpdHkgbWlzbWF0Y2gnKTtsZXQgc2l6ZT0wO2NvbnN0IGNodW5rcz1bXTsKZm9yKGNvbnN0IG9wIG9mIHAub3BzKXtsZXQgYnl0ZXM7aWYob3BbMF09PT0wKXtpZighTnVtYmVyLmlzU2FmZUludGVnZXIob3BbMV0pfHwhTnVtYmVyLmlzU2FmZUludGVnZXIob3BbMl0pfHxvcFsxXTwwfHxvcFsyXTwxfHxvcFsxXStvcFsyXT5iZWZvcmUubGVuZ3RoKXRocm93IEVycm9yKCdJbnZhbGlkIGNvcHknKTtieXRlcz1iZWZvcmUuc3ViYXJyYXkob3BbMV0sb3BbMV0rb3BbMl0pO31lbHNlIGlmKG9wWzBdPT09MSYmdHlwZW9mIG9wWzFdPT09J3N0cmluZycpe2J5dGVzPUJ1ZmZlci5mcm9tKG9wWzFdLCdiYXNlNjQnKTt9ZWxzZSB0aHJvdyBFcnJvcignSW52YWxpZCBvcGVyYXRpb24nKTtzaXplKz1ieXRlcy5sZW5ndGg7aWYoc2l6ZT5wLnNpemUpdGhyb3cgRXJyb3IoJ1NpemUgb3ZlcmZsb3cnKTtjaHVua3MucHVzaChieXRlcyk7fQpjb25zdCBuZXh0PUJ1ZmZlci5jb25jYXQoY2h1bmtzKTtpZihzaXplIT09cC5zaXplfHxzaGEobmV4dCkhPT1wLnRhcmdldCl0aHJvdyBFcnJvcignVGFyZ2V0IGhhc2ggbWlzbWF0Y2gnKTtmcy53cml0ZUZpbGVTeW5jKCdpbnN0YWxsZXIuZXhlJyxuZXh0KTtjb25zb2xlLmxvZygnRnVsbCBpbnN0YWxsZXIgU0hBMjU2IHZlcmlmaWVkOiAnK3AudGFyZ2V0KTsK' | base64 -d > assemble.cjs
+          node assemble.cjs
+          old=$(cat starter-id)
+          if [ -n "$old" ]; then curl --fail --silent --show-error -X DELETE -H "Authorization: Bearer $GH_TOKEN" "$api/releases/assets/$old"; fi
+          curl --fail --silent --show-error -X POST -H "Authorization: Bearer $GH_TOKEN" -H 'Content-Type: application/octet-stream' --data-binary @installer.exe "https://uploads.github.com/repos/TikTokGoGoGo-lab/tk-client-releases/releases/$rid/assets?name=e7adef45c247fb99b45501290c1bf64b4a7aeedba897b110031d1c175ec3178b.exe" > uploaded.json
+          node -e "const a=require('./uploaded.json');if(a.state!=='uploaded'||a.size!==239248198||a.digest!=='sha256:e7adef45c247fb99b45501290c1bf64b4a7aeedba897b110031d1c175ec3178b')throw Error('Uploaded artifact mismatch');"
+          curl --fail --silent --show-error -X PATCH -H "Authorization: Bearer $GH_TOKEN" -H 'Content-Type: application/json' --data '{"draft":false,"make_latest":"true"}' "$api/releases/$rid" > published.json
+          node -e "if(require('./published.json').draft)throw Error('Release is still private');console.log('Build152 published with exact verified hash');"
+          printf '%s' 'J3VzZSBzdHJpY3QnOwpjb25zdCBmcz1yZXF1aXJlKCdmcycpLGNyeXB0bz1yZXF1aXJlKCdjcnlwdG8nKSx0YXJnZXQ9J2U3YWRlZjQ1YzI0N2ZiOTliNDU1MDEyOTBjMWJmNjRiNGE3YWVlZGJhODk3YjExMDAzMWQxYzE3NWVjMzE3OGInLHNpemU9MjM5MjQ4MTk4Owpjb25zdCB1cmxzPXtnaXRodWI6J2h0dHBzOi8vZ2l0aHViLmNvbS9UaWtUb2tHb0dvR28tbGFiL3RrLWNsaWVudC1yZWxlYXNlcy9yZWxlYXNlcy9kb3dubG9hZC9zaGEyNTYtJyt0YXJnZXQrJy8nK3RhcmdldCsnLmV4ZScsbWlycm9yOidodHRwczovL3RrLXJlbGVhc2UtZG93bmxvYWRzLjEzMDI1MTc2OTQ3LndvcmtlcnMuZGV2L2Rvd25sb2Fkcy8nK3RhcmdldCsnLmV4ZSd9OwooYXN5bmMoKT0+e2NvbnN0IG9yaWdpbnM9W107Zm9yKGNvbnN0IFtjaGFubmVsLHVybF0gb2YgT2JqZWN0LmVudHJpZXModXJscykpe2xldCBsYXN0O2ZvcihsZXQgYXR0ZW1wdD0wO2F0dGVtcHQ8NTthdHRlbXB0Kyspe3RyeXtjb25zdCByPWF3YWl0IGZldGNoKHVybCx7c2lnbmFsOkFib3J0U2lnbmFsLnRpbWVvdXQoMTgwMDAwKSxoZWFkZXJzOnsnVXNlci1BZ2VudCc6J1RLLVJlbGVhc2UtUHVibGlzaGVyJ319KSxldGFnPXIuaGVhZGVycy5nZXQoJ2V0YWcnKTtpZighci5va3x8TnVtYmVyKHIuaGVhZGVycy5nZXQoJ2NvbnRlbnQtbGVuZ3RoJykpIT09c2l6ZXx8IS9eIlteIlxyXG5dKyIkLy50ZXN0KGV0YWd8fCcnKSl0aHJvdyBFcnJvcihjaGFubmVsKycgaGVhZGVycyBtaXNtYXRjaCBIVFRQICcrci5zdGF0dXMpO2xldCBjb3VudD0wO2NvbnN0IGhhc2g9Y3J5cHRvLmNyZWF0ZUhhc2goJ3NoYTI1NicpO2ZvciBhd2FpdChjb25zdCBjaHVuayBvZiByLmJvZHkpe2NvdW50Kz1jaHVuay5sZW5ndGg7aWYoY291bnQ+c2l6ZSl0aHJvdyBFcnJvcignTGVuZ3RoIG92ZXJmbG93Jyk7aGFzaC51cGRhdGUoY2h1bmspO31pZihjb3VudCE9PXNpemV8fGhhc2guZGlnZXN0KCdoZXgnKSE9PXRhcmdldCl0aHJvdyBFcnJvcihjaGFubmVsKycgZnVsbCBoYXNoIG1pc21hdGNoJyk7b3JpZ2lucy5wdXNoKHtjaGFubmVsLHVybCxzaXplLHNoYTI1Njp0YXJnZXQsZXRhZyx2ZXJpZmllZEF0OkRhdGUubm93KCksZnVsbEhhc2hWZXJpZmllZDp0cnVlfSk7Y29uc29sZS5sb2coY2hhbm5lbCsnIGZ1bGwgcmVhZGJhY2sgU0hBMjU2IHZlcmlmaWVkJyk7bGFzdD1udWxsO2JyZWFrO31jYXRjaChlKXtsYXN0PWU7YXdhaXQgbmV3IFByb21pc2Uocj0+c2V0VGltZW91dChyLDUwMDApKTt9fWlmKGxhc3QpdGhyb3cgbGFzdDt9ZnMud3JpdGVGaWxlU3luYygnb3JpZ2lucy5qc29uJyxKU09OLnN0cmluZ2lmeSh7cmV2aXNpb246JzE0OTE2OGQwLWVkZjctNGVlOC04NzVmLWUyZWIzNmE5ODQwMicsb3JpZ2luc30pKTt9KSgpLmNhdGNoKGU9Pntjb25zb2xlLmVycm9yKGUubWVzc2FnZSk7cHJvY2Vzcy5leGl0Q29kZT0xO30pOwo=' | base64 -d > verify-public.cjs
+          node verify-public.cjs
+          curl --fail --silent --show-error -X POST -H "Authorization: Bearer $GH_TOKEN" -H 'Content-Type: application/json' --data-binary @origins.json "https://uploads.github.com/repos/TikTokGoGoGo-lab/tk-client-releases/releases/$rid/assets?name=build152-origins.json" > receipt-uploaded.json
